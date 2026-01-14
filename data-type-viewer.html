@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bit Explorer - Why Variables Exist</title>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0a0a0f;
+            --bg-panel: #12121a;
+            --accent-cyan: #00fff7;
+            --accent-magenta: #ff00ff;
+            --accent-yellow: #ffd700;
+            --accent-green: #00ff88;
+            --accent-orange: #ff6b35;
+            --text-dim: #5a5a6e;
+            --text-light: #e0e0e8;
+            --grid-line: rgba(0, 255, 247, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Space Mono', monospace;
+            background: var(--bg-dark);
+            color: var(--text-light);
+            min-height: 100vh;
+            overflow-x: hidden;
+            background-image: 
+                linear-gradient(var(--grid-line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        .scanline {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.1) 0px,
+                rgba(0, 0, 0, 0.1) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            z-index: 1000;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            padding: 3rem 0;
+            position: relative;
+        }
+
+        h1 {
+            font-family: 'VT323', monospace;
+            font-size: 4rem;
+            color: var(--accent-cyan);
+            text-shadow: 
+                0 0 10px var(--accent-cyan),
+                0 0 20px var(--accent-cyan),
+                0 0 40px var(--accent-cyan);
+            letter-spacing: 0.2em;
+            animation: flicker 4s infinite;
+        }
+
+        @keyframes flicker {
+            0%, 97%, 100% { opacity: 1; }
+            98% { opacity: 0.8; }
+            99% { opacity: 0.9; }
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            color: var(--text-dim);
+            margin-top: 0.5rem;
+            letter-spacing: 0.3em;
+        }
+
+        .game-section {
+            background: var(--bg-panel);
+            border: 1px solid rgba(0, 255, 247, 0.3);
+            border-radius: 8px;
+            padding: 2rem;
+            margin: 2rem 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .game-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta), var(--accent-yellow));
+        }
+
+        .section-title {
+            font-family: 'VT323', monospace;
+            font-size: 1.8rem;
+            color: var(--accent-yellow);
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .section-title::before {
+            content: '>';
+            color: var(--accent-cyan);
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        /* Data Type Selector */
+        .type-selector {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 2rem;
+        }
+
+        .type-btn {
+            font-family: 'VT323', monospace;
+            font-size: 1.3rem;
+            padding: 0.8rem 1.5rem;
+            background: transparent;
+            border: 2px solid var(--text-dim);
+            color: var(--text-dim);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .type-btn:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+
+        .type-btn.active {
+            border-color: var(--accent-cyan);
+            color: var(--bg-dark);
+            background: var(--accent-cyan);
+            box-shadow: 0 0 20px var(--accent-cyan);
+        }
+
+        /* Input Area */
+        .input-area {
+            display: flex;
+            gap: 1rem;
+            align-items: flex-start;
+            flex-wrap: wrap;
+        }
+
+        .input-group {
+            flex: 1;
+            min-width: 250px;
+        }
+
+        .input-label {
+            display: block;
+            color: var(--accent-green);
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+        }
+
+        input[type="text"], input[type="number"] {
+            width: 100%;
+            padding: 1rem;
+            font-family: 'VT323', monospace;
+            font-size: 1.5rem;
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid var(--text-dim);
+            color: var(--accent-cyan);
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        input:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 10px rgba(0, 255, 247, 0.3);
+        }
+
+        .analyze-btn {
+            font-family: 'VT323', monospace;
+            font-size: 1.3rem;
+            padding: 1rem 2rem;
+            background: linear-gradient(135deg, var(--accent-magenta), var(--accent-cyan));
+            border: none;
+            color: var(--bg-dark);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 1.5rem;
+        }
+
+        .analyze-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(255, 0, 255, 0.5);
+        }
+
+        /* Binary Visualization */
+        .binary-viz {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+        }
+
+        .binary-label {
+            color: var(--accent-orange);
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+        }
+
+        .binary-display {
+            font-family: 'VT323', monospace;
+            font-size: 1.8rem;
+            word-break: break-all;
+            line-height: 1.8;
+            color: var(--accent-green);
+            text-shadow: 0 0 5px var(--accent-green);
+        }
+
+        .bit-1 { color: var(--accent-cyan); text-shadow: 0 0 5px var(--accent-cyan); }
+        .bit-0 { color: var(--text-dim); }
+        .bit-separator { color: var(--accent-magenta); margin: 0 0.2rem; }
+
+        /* Memory Boxes */
+        .memory-section {
+            margin-top: 2rem;
+        }
+
+        .memory-label {
+            color: var(--accent-yellow);
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+        }
+
+        .memory-grid {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+        }
+
+        .memory-box {
+            width: 80px;
+            height: 80px;
+            border: 2px solid var(--text-dim);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            transition: all 0.3s ease;
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        .memory-box.filled {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 255, 247, 0.1);
+            box-shadow: 0 0 15px rgba(0, 255, 247, 0.3);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 15px rgba(0, 255, 247, 0.3); }
+            50% { box-shadow: 0 0 25px rgba(0, 255, 247, 0.5); }
+        }
+
+        .memory-box .byte-label {
+            font-family: 'VT323', monospace;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            position: absolute;
+            top: 4px;
+        }
+
+        .memory-box .bits {
+            font-family: 'VT323', monospace;
+            font-size: 0.7rem;
+            color: var(--accent-green);
+            word-break: break-all;
+            text-align: center;
+            padding: 0.2rem;
+            line-height: 1.2;
+        }
+
+        .memory-box.filled .bits {
+            color: var(--accent-cyan);
+        }
+
+        /* Variable Type Result */
+        .result-panel {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: linear-gradient(135deg, rgba(255, 0, 255, 0.1), rgba(0, 255, 247, 0.1));
+            border: 2px solid var(--accent-magenta);
+            border-radius: 8px;
+        }
+
+        .result-title {
+            font-family: 'VT323', monospace;
+            font-size: 1.5rem;
+            color: var(--accent-magenta);
+            margin-bottom: 1rem;
+        }
+
+        .result-type {
+            font-family: 'VT323', monospace;
+            font-size: 3rem;
+            color: var(--accent-cyan);
+            text-shadow: 0 0 20px var(--accent-cyan);
+        }
+
+        .result-explanation {
+            margin-top: 1rem;
+            color: var(--text-light);
+            line-height: 1.8;
+            font-size: 0.95rem;
+        }
+
+        .result-code {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: rgba(0, 0, 0, 0.5);
+            font-family: 'Space Mono', monospace;
+            color: var(--accent-green);
+            border-left: 3px solid var(--accent-magenta);
+        }
+
+        /* Stats Panel */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .stat-box {
+            padding: 1rem;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--text-dim);
+            text-align: center;
+        }
+
+        .stat-value {
+            font-family: 'VT323', monospace;
+            font-size: 2rem;
+            color: var(--accent-yellow);
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            margin-top: 0.3rem;
+        }
+
+        /* Type Reference Table */
+        .type-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+            font-size: 0.85rem;
+        }
+
+        .type-table th, .type-table td {
+            padding: 0.8rem;
+            text-align: left;
+            border: 1px solid var(--text-dim);
+        }
+
+        .type-table th {
+            background: rgba(0, 255, 247, 0.1);
+            color: var(--accent-cyan);
+            font-family: 'VT323', monospace;
+            font-size: 1.1rem;
+        }
+
+        .type-table td {
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .type-highlight {
+            color: var(--accent-green);
+            font-family: 'VT323', monospace;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            h1 { font-size: 2.5rem; }
+            .container { padding: 1rem; }
+            .game-section { padding: 1rem; }
+            .memory-box { width: 60px; height: 60px; }
+        }
+
+        /* Hidden class */
+        .hidden { display: none !important; }
+
+        /* Float visualization extras */
+        .float-breakdown {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+
+        .float-part {
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            font-family: 'VT323', monospace;
+        }
+
+        .float-sign {
+            background: rgba(255, 107, 53, 0.2);
+            border: 1px solid var(--accent-orange);
+            color: var(--accent-orange);
+        }
+
+        .float-exponent {
+            background: rgba(255, 215, 0, 0.2);
+            border: 1px solid var(--accent-yellow);
+            color: var(--accent-yellow);
+        }
+
+        .float-mantissa {
+            background: rgba(0, 255, 136, 0.2);
+            border: 1px solid var(--accent-green);
+            color: var(--accent-green);
+        }
+
+        /* String character boxes */
+        .char-grid {
+            display: flex;
+            gap: 0.3rem;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+
+        .char-box {
+            width: 45px;
+            min-height: 70px;
+            border: 2px solid var(--accent-cyan);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 255, 247, 0.05);
+            transition: all 0.3s ease;
+        }
+
+        .char-box:hover {
+            background: rgba(0, 255, 247, 0.15);
+            transform: scale(1.05);
+        }
+
+        .char-display {
+            font-family: 'VT323', monospace;
+            font-size: 1.5rem;
+            color: var(--accent-cyan);
+        }
+
+        .char-ascii {
+            font-size: 0.65rem;
+            color: var(--accent-yellow);
+            margin-top: 0.2rem;
+        }
+
+        .char-binary {
+            font-size: 0.55rem;
+            color: var(--text-dim);
+            word-break: break-all;
+            text-align: center;
+        }
+
+        .null-terminator {
+            border-color: var(--accent-magenta);
+            background: rgba(255, 0, 255, 0.1);
+        }
+
+        .null-terminator .char-display {
+            color: var(--accent-magenta);
+        }
+
+        /* Instructions */
+        .instructions {
+            background: rgba(255, 215, 0, 0.05);
+            border: 1px dashed var(--accent-yellow);
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: var(--text-light);
+        }
+
+        .instructions strong {
+            color: var(--accent-yellow);
+        }
+    </style>
+</head>
+<body>
+    <div class="scanline"></div>
+    
+    <div class="container">
+        <header>
+            <h1>BIT EXPLORER</h1>
+            <p class="subtitle">DISCOVER WHY C++ VARIABLES EXIST</p>
+        </header>
+
+        <section class="game-section">
+            <h2 class="section-title">SELECT DATA TYPE</h2>
+            
+            <div class="instructions">
+                Select a data type below, enter a value, and watch how the computer stores it in memory. 
+                See how many bits are needed and why different variable types exist to efficiently store different kinds of data.
+            </div>
+
+            <div class="type-selector">
+                <button class="type-btn active" data-type="integer">INTEGER</button>
+                <button class="type-btn" data-type="float">FLOAT</button>
+                <button class="type-btn" data-type="char">CHAR</button>
+                <button class="type-btn" data-type="string">STRING</button>
+            </div>
+
+            <div class="input-area">
+                <div class="input-group">
+                    <label class="input-label" id="input-label">ENTER AN INTEGER VALUE:</label>
+                    <input type="text" id="value-input" placeholder="950" value="950">
+                </div>
+            </div>
+            
+            <button class="analyze-btn" onclick="analyzeValue()">[ ANALYZE MEMORY ]</button>
+        </section>
+
+        <section class="game-section" id="results-section">
+            <h2 class="section-title">MEMORY ANALYSIS</h2>
+
+            <div class="binary-viz">
+                <div class="binary-label">BINARY REPRESENTATION:</div>
+                <div class="binary-display" id="binary-display">00101010</div>
+            </div>
+
+            <div id="float-breakdown-container" class="hidden">
+                <div class="float-breakdown" id="float-breakdown"></div>
+            </div>
+
+            <div id="char-grid-container" class="hidden">
+                <div class="char-grid" id="char-grid"></div>
+            </div>
+
+            <div class="memory-section">
+                <div class="memory-label">MEMORY BOXES (1 BOX = 1 BYTE = 8 BITS):</div>
+                <div class="memory-grid" id="memory-grid"></div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-value" id="bits-needed">8</div>
+                    <div class="stat-label">BITS NEEDED</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="bytes-needed">1</div>
+                    <div class="stat-label">BYTES NEEDED</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="type-size">4</div>
+                    <div class="stat-label">C++ TYPE SIZE</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="wasted-bits">24</div>
+                    <div class="stat-label">UNUSED BITS</div>
+                </div>
+            </div>
+
+            <div class="result-panel">
+                <div class="result-title">RECOMMENDED C++ TYPE:</div>
+                <div class="result-type" id="recommended-type">int</div>
+                <div class="result-explanation" id="explanation"></div>
+                <div class="result-code" id="code-example"></div>
+            </div>
+        </section>
+
+        <section class="game-section">
+            <h2 class="section-title">C++ TYPE REFERENCE</h2>
+            
+            <table class="type-table">
+                <thead>
+                    <tr>
+                        <th>TYPE</th>
+                        <th>SIZE</th>
+                        <th>RANGE / DESCRIPTION</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="type-highlight">char</span></td>
+                        <td>1 byte (8 bits)</td>
+                        <td>-128 to 127 or single character</td>
+                    </tr>
+                    <tr>
+                        <td><span class="type-highlight">short</span></td>
+                        <td>2 bytes (16 bits)</td>
+                        <td>-32,768 to 32,767</td>
+                    </tr>
+                    <tr>
+                        <td><span class="type-highlight">int</span></td>
+                        <td>4 bytes (32 bits)</td>
+                        <td>-2.1 billion to 2.1 billion</td>
+                    </tr>
+                    <tr>
+                        <td><span class="type-highlight">long long</span></td>
+                        <td>8 bytes (64 bits)</td>
+                        <td>±9.2 quintillion</td>
+                    </tr>
+                    <tr>
+                        <td><span class="type-highlight">float</span></td>
+                        <td>4 bytes (32 bits)</td>
+                        <td>~7 decimal digits precision</td>
+                    </tr>
+                    <tr>
+                        <td><span class="type-highlight">double</span></td>
+                        <td>8 bytes (64 bits)</td>
+                        <td>~15 decimal digits precision</td>
+                    </tr>
+                    <tr>
+                        <td><span class="type-highlight">std::string</span></td>
+                        <td>1 byte per char + overhead</td>
+                        <td>Dynamic text storage</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+    </div>
+
+    <script>
+        let currentType = 'integer';
+
+        // Type button handling
+        document.querySelectorAll('.type-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentType = btn.dataset.type;
+                updateInputLabel();
+                clearResults();
+            });
+        });
+
+        function updateInputLabel() {
+            const label = document.getElementById('input-label');
+            const input = document.getElementById('value-input');
+            
+            switch(currentType) {
+                case 'integer':
+                    label.textContent = 'ENTER AN INTEGER VALUE:';
+                    input.placeholder = '9950';
+                    input.value = '9950';
+                    break;
+                case 'float':
+                    label.textContent = 'ENTER A DECIMAL VALUE:';
+                    input.placeholder = '3.14159';
+                    input.value = '3.14159';
+                    break;
+                case 'char':
+                    label.textContent = 'ENTER A SINGLE CHARACTER:';
+                    input.placeholder = 'A';
+                    input.value = 'A';
+                    break;
+                case 'string':
+                    label.textContent = 'ENTER A STRING:';
+                    input.placeholder = 'Hello';
+                    input.value = 'Hello';
+                    break;
+                    
+            }
+        }
+
+        function clearResults() {
+            document.getElementById('binary-display').innerHTML = '...';
+            document.getElementById('memory-grid').innerHTML = '';
+            document.getElementById('float-breakdown-container').classList.add('hidden');
+            document.getElementById('char-grid-container').classList.add('hidden');
+        }
+
+        function analyzeValue() {
+            const input = document.getElementById('value-input').value;
+            
+            switch(currentType) {
+                case 'integer':
+                    analyzeInteger(input);
+                    break;
+                case 'float':
+                    analyzeFloat(input);
+                    break;
+                case 'char':
+                    analyzeChar(input);
+                    break;
+                case 'string':
+                    analyzeString(input);
+                    break;
+            }
+        }
+
+        function analyzeInteger(input) {
+            const num = parseInt(input);
+            if (isNaN(num)) {
+                alert('Please enter a valid integer!');
+                return;
+            }
+
+            document.getElementById('float-breakdown-container').classList.add('hidden');
+            document.getElementById('char-grid-container').classList.add('hidden');
+
+            const isNegative = num < 0;
+            const absNum = Math.abs(num);
+            
+            // Calculate bits needed (minimum)
+            let bitsNeeded;
+            if (num === 0) {
+                bitsNeeded = 1;
+            } else if (isNegative) {
+                bitsNeeded = Math.floor(Math.log2(absNum)) + 2; // +1 for sign bit
+            } else {
+                bitsNeeded = Math.floor(Math.log2(absNum)) + 1;
+            }
+
+            // Determine best C++ type
+            let recommendedType, typeSize, typeSizeBits;
+            if (num >= -128 && num <= 127) {
+                recommendedType = 'int8_t (or char)';
+                typeSize = 1;
+            } else if (num >= -32768 && num <= 32767) {
+                recommendedType = 'short';
+                typeSize = 2;
+            } else if (num >= -2147483648 && num <= 2147483647) {
+                recommendedType = 'int';
+                typeSize = 4;
+            } else {
+                recommendedType = 'long long';
+                typeSize = 8;
+            }
+            typeSizeBits = typeSize * 8;
+
+            // Generate binary representation (two's complement for negative)
+            let binaryStr;
+            if (isNegative) {
+                // Two's complement
+                const maxVal = Math.pow(2, typeSizeBits);
+                const twosComp = maxVal + num;
+                binaryStr = twosComp.toString(2).padStart(typeSizeBits, '0');
+            } else {
+                binaryStr = num.toString(2).padStart(typeSizeBits, '0');
+            }
+
+            // Display binary with coloring
+            displayBinary(binaryStr, typeSizeBits);
+
+            // Display memory boxes
+            displayMemoryBoxes(binaryStr, typeSize);
+
+            // Update stats
+            document.getElementById('bits-needed').textContent = bitsNeeded;
+            document.getElementById('bytes-needed').textContent = Math.ceil(bitsNeeded / 8);
+            document.getElementById('type-size').textContent = typeSize + ' byte' + (typeSize > 1 ? 's' : '');
+            document.getElementById('wasted-bits').textContent = typeSizeBits - bitsNeeded;
+
+            // Update result panel
+            document.getElementById('recommended-type').textContent = recommendedType;
+            document.getElementById('explanation').innerHTML = `
+                Your value <strong>${num}</strong> requires at least <strong>${bitsNeeded} bits</strong> to represent in binary.
+                ${isNegative ? 'Since it\'s negative, we use two\'s complement representation which needs a sign bit.' : ''}
+                The smallest standard C++ integer type that can hold this value is <strong>${recommendedType}</strong>, 
+                which provides ${typeSizeBits} bits (${typeSize} byte${typeSize > 1 ? 's' : ''}).
+                ${typeSizeBits - bitsNeeded > 0 ? `This means ${typeSizeBits - bitsNeeded} bits go unused, but this is normal - computers work with fixed-size chunks!` : ''}
+            `;
+            document.getElementById('code-example').textContent = `${recommendedType.split(' ')[0]} myNumber = ${num};`;
+        }
+
+        function analyzeFloat(input) {
+            const num = parseFloat(input);
+            if (isNaN(num)) {
+                alert('Please enter a valid decimal number!');
+                return;
+            }
+
+            document.getElementById('float-breakdown-container').classList.remove('hidden');
+            document.getElementById('char-grid-container').classList.add('hidden');
+
+            // IEEE 754 single precision (32-bit)
+            const buffer = new ArrayBuffer(4);
+            const view = new DataView(buffer);
+            view.setFloat32(0, num, false); // big-endian
+            const bits = view.getUint32(0, false);
+            const binaryStr = bits.toString(2).padStart(32, '0');
+
+            // Extract parts
+            const signBit = binaryStr[0];
+            const exponentBits = binaryStr.substring(1, 9);
+            const mantissaBits = binaryStr.substring(9);
+
+            // Display binary
+            displayBinary(binaryStr, 32);
+
+            // Display float breakdown
+            document.getElementById('float-breakdown').innerHTML = `
+                <div class="float-part float-sign">SIGN: ${signBit} (${signBit === '0' ? 'positive' : 'negative'})</div>
+                <div class="float-part float-exponent">EXPONENT: ${exponentBits} (${parseInt(exponentBits, 2) - 127})</div>
+                <div class="float-part float-mantissa">MANTISSA: ${mantissaBits}</div>
+            `;
+
+            // Display memory boxes
+            displayMemoryBoxes(binaryStr, 4);
+
+            // Determine if double is needed
+            const decimalPlaces = (input.split('.')[1] || '').length;
+            const needsDouble = decimalPlaces > 7 || Math.abs(num) > 3.4e38;
+
+            document.getElementById('bits-needed').textContent = '32';
+            document.getElementById('bytes-needed').textContent = '4';
+            document.getElementById('type-size').textContent = needsDouble ? '8 bytes' : '4 bytes';
+            document.getElementById('wasted-bits').textContent = needsDouble ? '0' : '0';
+
+            const recommendedType = needsDouble ? 'double' : 'float';
+            document.getElementById('recommended-type').textContent = recommendedType;
+            document.getElementById('explanation').innerHTML = `
+                Floating-point numbers use the <strong>IEEE 754</strong> standard. A <strong>float</strong> uses 32 bits divided into:
+                <br>• <strong>1 bit</strong> for the sign (+/-)
+                <br>• <strong>8 bits</strong> for the exponent (powers of 2)
+                <br>• <strong>23 bits</strong> for the mantissa (significant digits)
+                <br><br>
+                ${needsDouble ? 
+                    'Your number needs more precision, so <strong>double</strong> (64 bits) is recommended.' : 
+                    'A <strong>float</strong> (32 bits) can store ~7 significant digits, which is sufficient for your value.'}
+                Unlike integers, floats can\'t represent every number exactly - they\'re approximations!
+            `;
+            document.getElementById('code-example').textContent = `${recommendedType} myDecimal = ${num}${recommendedType === 'float' ? 'f' : ''};`;
+        }
+
+        function analyzeChar(input) {
+            const char = input[0] || 'A';
+            
+            document.getElementById('float-breakdown-container').classList.add('hidden');
+            document.getElementById('char-grid-container').classList.remove('hidden');
+
+            const asciiCode = char.charCodeAt(0);
+            const binaryStr = asciiCode.toString(2).padStart(8, '0');
+
+            // Display binary
+            displayBinary(binaryStr, 8);
+
+            // Display char grid
+            document.getElementById('char-grid').innerHTML = `
+                <div class="char-box">
+                    <div class="char-display">'${char}'</div>
+                    <div class="char-ascii">ASCII: ${asciiCode}</div>
+                    <div class="char-binary">${binaryStr}</div>
+                </div>
+            `;
+
+            // Display memory boxes
+            displayMemoryBoxes(binaryStr, 1);
+
+            document.getElementById('bits-needed').textContent = '8';
+            document.getElementById('bytes-needed').textContent = '1';
+            document.getElementById('type-size').textContent = '1 byte';
+            document.getElementById('wasted-bits').textContent = 8 - binaryStr.replace(/^0+/, '').length || 0;
+
+            document.getElementById('recommended-type').textContent = 'char';
+            document.getElementById('explanation').innerHTML = `
+                Characters are stored as numbers using the <strong>ASCII</strong> encoding (or Unicode for extended characters).
+                The character <strong>'${char}'</strong> has ASCII code <strong>${asciiCode}</strong>, which in binary is <strong>${binaryStr}</strong>.
+                <br><br>
+                A <strong>char</strong> uses exactly 1 byte (8 bits), allowing values from 0-255, covering all basic ASCII characters.
+                This is why text and numbers are fundamentally the same to a computer - everything is just bits!
+            `;
+            document.getElementById('code-example').textContent = `char myChar = '${char}';  // ASCII value: ${asciiCode}`;
+        }
+
+        function analyzeString(input) {
+            const str = input || 'Hello';
+            
+            document.getElementById('float-breakdown-container').classList.add('hidden');
+            document.getElementById('char-grid-container').classList.remove('hidden');
+
+            // Build binary string for entire string
+            let fullBinary = '';
+            let charGridHTML = '';
+            
+            for (let i = 0; i < str.length; i++) {
+                const char = str[i];
+                const asciiCode = char.charCodeAt(0);
+                const binaryStr = asciiCode.toString(2).padStart(8, '0');
+                fullBinary += binaryStr;
+                
+                charGridHTML += `
+                    <div class="char-box">
+                        <div class="char-display">'${char === ' ' ? '␣' : char}'</div>
+                        <div class="char-ascii">${asciiCode}</div>
+                        <div class="char-binary">${binaryStr}</div>
+                    </div>
+                `;
+            }
+            
+            // Add null terminator
+            fullBinary += '00000000';
+            charGridHTML += `
+                <div class="char-box null-terminator">
+                    <div class="char-display">\\0</div>
+                    <div class="char-ascii">0</div>
+                    <div class="char-binary">00000000</div>
+                </div>
+            `;
+
+            document.getElementById('char-grid').innerHTML = charGridHTML;
+
+            // Display binary
+            displayBinary(fullBinary, fullBinary.length);
+
+            // Display memory boxes
+            const totalBytes = str.length + 1; // +1 for null terminator
+            displayMemoryBoxes(fullBinary, totalBytes);
+
+            const totalBits = totalBytes * 8;
+            document.getElementById('bits-needed').textContent = totalBits;
+            document.getElementById('bytes-needed').textContent = totalBytes;
+            document.getElementById('type-size').textContent = totalBytes + ' bytes';
+            document.getElementById('wasted-bits').textContent = '0';
+
+            document.getElementById('recommended-type').textContent = 'std::string';
+            document.getElementById('explanation').innerHTML = `
+                Strings are sequences of characters, each taking <strong>1 byte</strong>. Your string "<strong>${str}</strong>" 
+                has ${str.length} characters, requiring <strong>${str.length} bytes</strong>.
+                <br><br>
+                In C-style strings, there's also a <strong>null terminator</strong> (\\0) at the end, adding 1 more byte, 
+                for a total of <strong>${totalBytes} bytes</strong>.
+                <br><br>
+                <strong>std::string</strong> in C++ handles this automatically and can grow/shrink dynamically. Each character 
+                is stored as its ASCII code, so the computer sees your text as a sequence of numbers!
+            `;
+            document.getElementById('code-example').textContent = `std::string myText = "${str}";  // ${totalBytes} bytes (including null terminator)`;
+        }
+
+        function displayBinary(binaryStr, totalBits) {
+            let html = '';
+            for (let i = 0; i < binaryStr.length; i++) {
+                if (i > 0 && i % 8 === 0) {
+                    html += '<span class="bit-separator">|</span>';
+                }
+                html += `<span class="bit-${binaryStr[i]}">${binaryStr[i]}</span>`;
+            }
+            document.getElementById('binary-display').innerHTML = html;
+        }
+
+        function displayMemoryBoxes(binaryStr, numBytes) {
+            const grid = document.getElementById('memory-grid');
+            let html = '';
+            
+            for (let i = 0; i < numBytes; i++) {
+                const byteBits = binaryStr.substring(i * 8, (i + 1) * 8) || '00000000';
+                const isFilled = byteBits !== '00000000' || numBytes === 1;
+                
+                html += `
+                    <div class="memory-box ${isFilled ? 'filled' : ''}">
+                        <span class="byte-label">BYTE ${i}</span>
+                        <span class="bits">${byteBits}</span>
+                    </div>
+                `;
+            }
+            
+            grid.innerHTML = html;
+        }
+
+        // Initialize
+        analyzeValue();
+    </script>
+</body>
+</html>
